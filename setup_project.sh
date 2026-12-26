@@ -139,6 +139,27 @@ cd "$BASE/strix-local" 2>/dev/null && {
 SKT="$HOME/pcstorage/strix-skills-artex.tgz"
 if [ -f "$SKT" ]; then rm -rf "$BASE/strix-skills-artex"; tar xzf "$SKT" -C "$BASE/" 2>/dev/null
 else mkdir -p "$BASE/strix-skills-artex"; fi
+APPLIED=0
+SFULL="$HOME/pcstorage/strixfull.tgz"
+if [ -f "$SFULL" ]; then
+  rm -rf /tmp/sfull; mkdir -p /tmp/sfull
+  if tar xzf "$SFULL" -C /tmp/sfull 2>/dev/null; then
+    rm -rf "$BASE/strix-skills-artex"; cp -r /tmp/sfull/strix-skills-artex "$BASE/" 2>/dev/null
+    SPK=$(ls -d /tmp/sfull/strixenv/lib/python*/site-packages/strix 2>/dev/null | head -1)
+    DST=$(ls -d "$BASE"/strixenv/lib/python*/site-packages/strix 2>/dev/null | head -1)
+    if [ -n "$SPK" ] && [ -n "$DST" ]; then
+      cp "$SPK/skills/__init__.py" "$DST/skills/__init__.py" 2>/dev/null
+      cp "$SPK/tools/agents_graph/tools.py" "$DST/tools/agents_graph/tools.py" 2>/dev/null
+      cp -r "$SPK/tools/mcp/." "$DST/tools/mcp/" 2>/dev/null
+    fi
+    grep -q "None = 5)" "$DST/skills/__init__.py" 2>/dev/null || APPLIED=1
+  fi
+  rm -rf /tmp/sfull
+fi
+if [ "$APPLIED" != "1" ]; then
+  P2=$(ls "$BASE"/strix-local/strix_patches.py 2>/dev/null)
+  [ -n "$P2" ] && "$BASE/strixenv/bin/python" "$P2" 2>&1 | tail -2
+fi
 # ===== end strix =====
 
 pkill -f "python3 dash.py" 2>/dev/null
