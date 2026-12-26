@@ -54,6 +54,9 @@ cd "$BASE/strix-local" 2>/dev/null && {
   echo "$VURL" > "$BASE/hackdash/strix_view_url"
   echo "STRIX_UP viewer=$VURL"
 }
+SKT="$HOME/pcstorage/strix-skills-artex.tgz"
+if [ -f "$SKT" ]; then rm -rf "$BASE/strix-skills-artex"; tar xzf "$SKT" -C "$BASE/" 2>/dev/null
+else mkdir -p "$BASE/strix-skills-artex"; fi
 # ===== end strix =====
 
 pkill -f "python3 dash.py" 2>/dev/null
