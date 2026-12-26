@@ -162,6 +162,67 @@ if [ "$APPLIED" != "1" ]; then
 fi
 # ===== end strix =====
 
+# ===== ARTEX full (app + tools + artex2 DB) =====
+AP="$BASE/artex-local"
+AH="http://127.0.0.1:8787/api/health"
+PGU=artex; PGP=artex123
+AOK=$(curl -s -m 3 "$AH" 2>/dev/null | grep -c '"ok"')
+ADB=0
+if [ -f "$AP/pgdata/PG_VERSION" ]; then
+  "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
+  PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d artex2 -tAc "SELECT 1" 2>/dev/null | grep -q 1 && ADB=1
+fi
+if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
+  B="$HOME/pcstorage"
+  if [ ! -f "$AP/artex.mine" ]; then
+    if [ ! -s "$B/artexfull.tgz" ] && [ -s "$B/artexfull_00.part" ] && [ -s "$B/artexfull_01.part" ]; then
+      cat "$B/artexfull_00.part" "$B/artexfull_01.part" > "$B/artexfull.tgz"
+    fi
+    if [ "$(stat -c%s "$B/artexfull.tgz" 2>/dev/null)" = "562259394" ]; then
+      if tar xzf "$B/artexfull.tgz" -C "$BASE/" 2>/dev/null; then
+        rm -f "$B/artexfull_00.part" "$B/artexfull_01.part"
+        echo "artex files extracted"
+      fi
+    fi
+  fi
+  if [ ! -f "$AP/artex.mine" ]; then echo "ARTTEX_MISSING: artexfull parts not found in pcstorage"; fi
+  if [ ! -d "$AP/pgdata/PG_VERSION" ] && [ -x "$AP/pg/bin/initdb" ]; then
+    "$AP/pg/bin/initdb" -D "$AP/pgdata" --locale=C -U $PGU > "$AP/pgdata_init.log" 2>&1
+  fi
+  if [ -d "$AP/pgdata/PG_VERSION" ]; then
+    "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
+    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "CREATE USER $PGU SUPERUSER PASSWORD '$PGP'" >/dev/null 2>&1
+    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "ALTER USER $PGU WITH PASSWORD '$PGP'" >/dev/null 2>&1
+    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "DROP DATABASE IF EXISTS artex2 WITH (FORCE); CREATE DATABASE artex2 OWNER $PGU" >/dev/null 2>&1
+    if [ -s "$B/artex2.dump" ]; then
+      echo "restoring artex2 DB (takes a few minutes)..."
+      PGPASSWORD=$PGP "$AP/pg/bin/pg_restore" -h 127.0.0.1 -U $PGU -d artex2 --no-owner --role=$PGU "$B/artex2.dump" 2>&1 | tail -3
+    fi
+    ADB=1
+  fi
+fi
+K=$(ls "$BASE/hackdash/nv_keys"/key_*.txt 2>/dev/null | head -1)
+if [ -n "$K" ] && [ -d "$AP" ]; then
+  CUR=$(cat "$K")
+  if ! grep -q "$CUR" "$AP/evolution.env" 2>/dev/null; then
+    grep -v "^NVIDIA_API_KEY=" "$AP/evolution.env" 2>/dev/null > /tmp/ee_tmp
+    printf "NVIDIA_API_KEY=%s\n" "$CUR" >> /tmp/ee_tmp
+    mv /tmp/ee_tmp "$AP/evolution.env"
+  fi
+fi
+if [ "$AOK" != "1" ] && [ -f "$AP/artex.mine" ]; then
+  pkill -f "artex.mine" 2>/dev/null
+  cd "$AP"
+  set -a; [ -f "$AP/evolution.env" ] && . "$AP/evolution.env"; set +a
+  export GOMEMLIMIT=2500MiB ARTEX_SANDBOX=off ARTEX_ALLOW_UNISOLATED=1
+  setsid nohup ./artex.mine -addr 0.0.0.0:8787 -data "$AP/run" > "$AP/artex_run.log" 2>&1 < /dev/null &
+  sleep 8
+  ACODE=$(curl -s -o /dev/null -w "%{http_code}" "$AH" 2>/dev/null)
+  echo "ARTTEX_UP port=8787 http=$ACODE"
+  [ "$ACODE" != "200" ] && tail -5 "$AP/artex_run.log" 2>/dev/null
+  echo "افتح لينك Preview للبورت 8787 من اللوحة، تسجيل الدخول ARTEX / 12345678"
+fi
+# ===== end ARTEX =====
 pkill -f "python3 dash.py" 2>/dev/null
 cd "$BASE/hackdash"
 setsid nohup python3 dash.py > dash_run.log 2>&1 < /dev/null &
