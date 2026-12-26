@@ -34,8 +34,89 @@ if [ ! -x "$BASE/strixenv/bin/python" ]; then
   [ -x "$BASE/.uvbin/uv" ] || curl -LsSf https://astral.sh/uv/install.sh | sh >/dev/null 2>&1
   "$BASE/.uvbin/uv" venv "$BASE/strixenv" --python 3.12 >/dev/null 2>&1
   "$BASE/.uvbin/uv" pip install --python "$BASE/strixenv/bin/python" strix-agent >/dev/null 2>&1
-  SP=$(ls "$BASE"/strixenv/lib/python*/site-packages/strix/skills/__init__.py 2>/dev/null | head -1)
-  [ -n "$SP" ] && sed -i 's/max_skills=5/max_skills=50/' "$SP"
+  cat > "$BASE/strix-local/strix_patches.py" <<'PATCH_EOF'
+#!/usr/bin/env python3
+"""Apply Mohamed's strix updates to a fresh strix-agent install (idempotent)."""
+import pathlib, shutil
+import strix
+
+root = pathlib.Path(strix.__file__).parent
+
+# 1. skills/__init__.py: cap 5 -> 50 + 500KB byte budget
+p = root / "skills" / "__init__.py"
+src = p.read_text()
+if "500_000" not in src:
+    shutil.copy2(p, str(p) + ".bak_fo")
+    a = "max_skills: int | None = 5"
+    assert src.count(a) == 1, "cap anchor missing"
+    src = src.replace(a, "max_skills: int | None = 50")
+    a = 'f"got {len(skill_list)}. Aim for 1-3 related skills per specialist."'
+    assert src.count(a) == 1, "cap msg anchor missing"
+    src = src.replace(a, 'f"got {len(skill_list)}. Aim for 3-8 related skills per specialist."')
+    a = "    return None\n\n\n_LOADED_SKILLS"
+    assert src.count(a) == 1, "return anchor missing"
+    budget = (
+        "    total = 0\n"
+        "    for name in skill_list:\n"
+        "        for _f in _candidate_skill_files(name):\n"
+        "            try:\n"
+        "                total += _f.stat().st_size\n"
+        "            except OSError:\n"
+        "                pass\n"
+        "    if total > 500_000:\n"
+        "        return (\n"
+        '            f"Requested skills total {total // 1024}KB, over the 500KB budget per agent "\n'
+        '            f"(bundles vary in size: artex ~10KB, dsh ~72KB, repo ~127KB). Pick fewer or "\n'
+        '            f"smaller bundles for this agent, or load more on demand via the load_skill tool."\n'
+        "        )\n"
+        "    return None\n"
+        "\n"
+        "\n"
+        "_LOADED_SKILLS"
+    )
+    src = src.replace(a, budget)
+    p.write_text(src)
+    print("skills/__init__.py patched")
+else:
+    print("skills/__init__.py already patched")
+
+# 2. tools/agents_graph/tools.py: docstring rewrite (3-8 aim, cap 50, routing)
+p2 = root / "tools" / "agents_graph" / "tools.py"
+src2 = p2.read_text()
+if "Skill routing cheat-sheet" not in src2:
+    shutil.copy2(p2, str(p2) + ".bak_fo")
+    a = "Aim for **1-3 related skills** per agent. Up to 5 only when the"
+    assert src2.count(a) == 1, "docstring aim anchor missing"
+    src2 = src2.replace(a, "Aim for **3-8 related skills** per agent. Up to 20 is fine when the")
+    a = "One skill = most focused (e.g., XSS-only). Five skills = upper"
+    assert src2.count(a) == 1, "docstring upper anchor missing"
+    src2 = src2.replace(a, "One skill = most focused (e.g., XSS-only). Fifty is the")
+    n = src2.count("Max 5; prefer 1-3.")
+    assert n == 1, f"args anchor count {n}"
+    src2 = src2.replace("Max 5; prefer 1-3.", "Max 50; prefer 3-8.")
+    a = "    **When to spawn vs do it yourself:**"
+    cnt = src2.count(a)
+    assert cnt == 1, f"spawn anchor count {cnt}"
+    cheat = (
+        "    **Skill routing cheat-sheet:**\n"
+        "\n"
+        "    - Web/API targets: ``artex/api-security`` + ``artex/api-recon`` plus\n"
+        "      the matching ``dsh/*_bundle`` and ``repo/hunt_bundle*`` skills.\n"
+        "    - Binaries: ``artex/ghidra``.\n"
+        "    - Source audits: ``artex/codeaudit`` + ``custom/impact_escalation``.\n"
+        "    - Bundles vary in size (artex ~10KB, dsh ~72KB, repo ~127KB); the\n"
+        "      loader enforces a 500KB budget per agent, so prefer fewer,\n"
+        "      targeted bundles and load more on demand.\n"
+        "\n"
+        "    **When to spawn vs do it yourself:**"
+    )
+    src2 = src2.replace(a, cheat, 1)
+    p2.write_text(src2)
+    print("tools.py patched")
+else:
+    print("tools.py already patched")
+PATCH_EOF
+  "$BASE/strixenv/bin/python" "$BASE/strix-local/strix_patches.py" 2>&1 | tail -2
   rm -rf "$BASE/.uvcache" 2>/dev/null
   echo "strix venv done"
 fi
