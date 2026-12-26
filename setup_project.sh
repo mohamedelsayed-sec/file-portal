@@ -14,7 +14,10 @@ else
   echo "already extracted, starting..."
 fi
 mkdir -p "$BASE/artex-local" "$BASE/hackdash/bprof" "$BASE/hackdash/runs" "$BASE/hackdash/nv_keys" "$BASE/hackdash/wordlists"
-[ -f "$BASE/artex-local/evolution.env" ] || : > "$BASE/artex-local/evolution.env"
+if [ ! -s "$BASE/artex-local/evolution.env" ]; then
+  K=$(ls "$BASE/hackdash/nv_keys"/key_*.txt 2>/dev/null | head -1)
+  [ -n "$K" ] && printf "NVIDIA_API_KEY=%s\n" "$(cat "$K")" > "$BASE/artex-local/evolution.env"
+fi
 [ -f "$BASE/hackdash/strix_view_url" ] || : > "$BASE/hackdash/strix_view_url"
 [ -f "$BASE/hackdash/dev.log" ] || : > "$BASE/hackdash/dev.log"
 sed -i 's/^PORT=8095/PORT=8001/' "$BASE/hackdash/dash.py"
