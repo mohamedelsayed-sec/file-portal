@@ -36,6 +36,7 @@ if [ ! -x "$BASE/strixenv/bin/python" ]; then
   "$BASE/.uvbin/uv" pip install --python "$BASE/strixenv/bin/python" strix-agent >/dev/null 2>&1
   SP=$(ls "$BASE"/strixenv/lib/python*/site-packages/strix/skills/__init__.py 2>/dev/null | head -1)
   [ -n "$SP" ] && sed -i 's/max_skills=5/max_skills=50/' "$SP"
+  rm -rf "$BASE/.uvcache" 2>/dev/null
   echo "strix venv done"
 fi
 sed -i 's|/tmp/strixenv|'"$BASE"'/strixenv|g' "$BASE/strix-local/strix_scan.sh" 2>/dev/null
