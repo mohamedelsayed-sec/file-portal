@@ -187,6 +187,7 @@ if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
   fi
   if [ ! -f "$AP/artex.mine" ]; then echo "ARTTEX_MISSING: artexfull parts not found in pcstorage"; fi
   if [ ! -f "$AP/pgdata/PG_VERSION" ] && [ -x "$AP/pg/bin/initdb" ]; then
+    [ -d "$AP/pgdata" ] && rm -rf "$AP/pgdata"
     "$AP/pg/bin/initdb" -D "$AP/pgdata" --locale=C -U $PGU > "$AP/pgdata_init.log" 2>&1
   fi
   if [ -f "$AP/pgdata/PG_VERSION" ]; then
