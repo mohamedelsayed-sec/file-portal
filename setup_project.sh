@@ -186,10 +186,10 @@ if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
     fi
   fi
   if [ ! -f "$AP/artex.mine" ]; then echo "ARTTEX_MISSING: artexfull parts not found in pcstorage"; fi
-  if [ ! -d "$AP/pgdata/PG_VERSION" ] && [ -x "$AP/pg/bin/initdb" ]; then
+  if [ ! -f "$AP/pgdata/PG_VERSION" ] && [ -x "$AP/pg/bin/initdb" ]; then
     "$AP/pg/bin/initdb" -D "$AP/pgdata" --locale=C -U $PGU > "$AP/pgdata_init.log" 2>&1
   fi
-  if [ -d "$AP/pgdata/PG_VERSION" ]; then
+  if [ -f "$AP/pgdata/PG_VERSION" ]; then
     "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "CREATE USER $PGU SUPERUSER PASSWORD '$PGP'" >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "ALTER USER $PGU WITH PASSWORD '$PGP'" >/dev/null 2>&1
