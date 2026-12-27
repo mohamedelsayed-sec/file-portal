@@ -194,7 +194,8 @@ if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
     "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -o "-c unix_socket_directories=$AP" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "CREATE USER $PGU SUPERUSER PASSWORD '$PGP'" >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "ALTER USER $PGU WITH PASSWORD '$PGP'" >/dev/null 2>&1
-    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "DROP DATABASE IF EXISTS artex2 WITH (FORCE); CREATE DATABASE artex2 OWNER $PGU" >/dev/null 2>&1
+    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "DROP DATABASE IF EXISTS artex2 WITH (FORCE)" >/dev/null 2>&1
+    PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "CREATE DATABASE artex2 OWNER $PGU" >/dev/null 2>&1
     if [ -s "$B/artex2.dump" ]; then
       echo "restoring artex2 DB (takes a few minutes)..."
       PGPASSWORD=$PGP "$AP/pg/bin/pg_restore" -h 127.0.0.1 -U $PGU -d artex2 --no-owner --role=$PGU "$B/artex2.dump" 2>&1 | tail -3
