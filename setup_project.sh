@@ -169,7 +169,7 @@ PGU=artex; PGP=artex123
 AOK=$(curl -s -m 3 "$AH" 2>/dev/null | grep -c '"ok"')
 ADB=0
 if [ -f "$AP/pgdata/PG_VERSION" ]; then
-  "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
+  "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -o "-c unix_socket_directories=$AP" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
   PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d artex2 -tAc "SELECT 1" 2>/dev/null | grep -q 1 && ADB=1
 fi
 if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
@@ -191,7 +191,7 @@ if [ "$AOK" != "1" ] && [ "$ADB" != "1" ]; then
     "$AP/pg/bin/initdb" -D "$AP/pgdata" --locale=C -U $PGU > "$AP/pgdata_init.log" 2>&1
   fi
   if [ -f "$AP/pgdata/PG_VERSION" ]; then
-    "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
+    "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" status >/dev/null 2>&1 || "$AP/pg/bin/pg_ctl" -D "$AP/pgdata" -o "-c unix_socket_directories=$AP" -l "$AP/pgdata/pg.log" -w start >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "CREATE USER $PGU SUPERUSER PASSWORD '$PGP'" >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "ALTER USER $PGU WITH PASSWORD '$PGP'" >/dev/null 2>&1
     PGPASSWORD=$PGP "$AP/pg/bin/psql" -h 127.0.0.1 -U $PGU -d postgres -c "DROP DATABASE IF EXISTS artex2 WITH (FORCE); CREATE DATABASE artex2 OWNER $PGU" >/dev/null 2>&1
